@@ -9,10 +9,7 @@ use serde_json::Value;
 
 use crate::owlet::{get, version_key};
 
-const LATEST: &str = "https://api.github.com/repos/tervay/wpilog2json/releases/latest";
-const DOWNLOAD: &str = "https://github.com/tervay/wpilog2json/releases/download";
-
-fn asset_name(os: &str, arch: &str) -> Option<String> {
+fn asset_name(name: &str, os: &str, arch: &str) -> Option<String> {
     let target = match (os, arch) {
         ("linux", "x86_64") => "linux-x86_64",
         ("linux", "aarch64") => "linux-arm64",
@@ -21,7 +18,7 @@ fn asset_name(os: &str, arch: &str) -> Option<String> {
         ("macos", "x86_64") => "macos-x86_64",
         _ => return None,
     };
-    Some(format!("wpilog2json-{target}"))
+    Some(format!("{name}-{target}"))
 }
 
 fn sibling(exe: &Path, suffix: &str) -> PathBuf {
@@ -30,24 +27,26 @@ fn sibling(exe: &Path, suffix: &str) -> PathBuf {
     name.into()
 }
 
-pub fn update() -> Result<String, String> {
+pub fn update(repo: &str, name: &str, current: &str) -> Result<String, String> {
     let exe = std::env::current_exe()
         .and_then(fs::canonicalize)
         .map_err(|e| format!("cannot find the executable: {e}"))?;
     let old = sibling(&exe, ".old");
     let _ = fs::remove_file(&old);
-    let current = env!("CARGO_PKG_VERSION");
-    let release: Value = serde_json::from_slice(&get(LATEST)?)
+    let latest = format!("https://api.github.com/repos/{repo}/releases/latest");
+    let release: Value = serde_json::from_slice(&get(&latest)?)
         .map_err(|e| format!("cannot read the latest release: {e}"))?;
     let tag = release["tag_name"]
         .as_str()
         .ok_or("cannot read the latest release's version")?;
     if version_key(tag) <= version_key(current) {
-        return Ok(format!("wpilog2json {current} is up to date"));
+        return Ok(format!("{name} {current} is up to date"));
     }
-    let asset = asset_name(OS, ARCH).ok_or(format!("no release binary for {OS}-{ARCH}"))?;
-    eprintln!("downloading wpilog2json {tag}");
-    let data = get(&format!("{DOWNLOAD}/{tag}/{asset}"))?;
+    let asset = asset_name(name, OS, ARCH).ok_or(format!("no release binary for {OS}-{ARCH}"))?;
+    eprintln!("downloading {name} {tag}");
+    let data = get(&format!(
+        "https://github.com/{repo}/releases/download/{tag}/{asset}"
+    ))?;
     let part = sibling(&exe, ".part");
     let replace = || {
         fs::write(&part, &data)?;
@@ -58,7 +57,7 @@ pub fn update() -> Result<String, String> {
         fs::rename(&part, &exe)
     };
     replace().map_err(|e: io::Error| format!("cannot replace {}: {e}", exe.display()))?;
-    Ok(format!("updated wpilog2json {current} -> {tag}"))
+    Ok(format!("updated {name} {current} -> {tag}"))
 }
 
 #[cfg(test)]
@@ -68,25 +67,25 @@ mod tests {
     #[test]
     fn asset_names_match_release_targets() {
         assert_eq!(
-            asset_name("linux", "x86_64").unwrap(),
+            asset_name("wpilog2json", "linux", "x86_64").unwrap(),
             "wpilog2json-linux-x86_64"
         );
         assert_eq!(
-            asset_name("linux", "aarch64").unwrap(),
+            asset_name("wpilog2json", "linux", "aarch64").unwrap(),
             "wpilog2json-linux-arm64"
         );
         assert_eq!(
-            asset_name("windows", "x86_64").unwrap(),
+            asset_name("wpilog2json", "windows", "x86_64").unwrap(),
             "wpilog2json-windows-x86_64.exe"
         );
         assert_eq!(
-            asset_name("macos", "aarch64").unwrap(),
+            asset_name("wpilog2json", "macos", "aarch64").unwrap(),
             "wpilog2json-macos-arm64"
         );
         assert_eq!(
-            asset_name("macos", "x86_64").unwrap(),
+            asset_name("wpilog2json", "macos", "x86_64").unwrap(),
             "wpilog2json-macos-x86_64"
         );
-        assert!(asset_name("windows", "aarch64").is_none());
+        assert!(asset_name("wpilog2json", "windows", "aarch64").is_none());
     }
 }
