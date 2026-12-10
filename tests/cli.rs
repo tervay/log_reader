@@ -666,6 +666,14 @@ fn hoot_c19_bus_name_from_header() {
     };
     assert_eq!(buses(&rio), BTreeSet::from(["rio".to_string()]));
     assert!(!values(&rio, "Phoenix6/rio/TalonFX-16/Velocity").is_empty());
+    assert_eq!(
+        values(&rio, "Phoenix6/rio/TalonFX-16/DeviceTemp"),
+        vec![json!(27.0); 3]
+    );
+    assert_eq!(
+        values(&rio, "Phoenix6/rio/TalonFX-16/ControlMode"),
+        vec![json!("DisabledOutput"); 3]
+    );
     let mut canivore = std::fs::read(&rio).unwrap();
     canivore[..64].fill(0);
     canivore[..11].copy_from_slice(b"581CANivore");

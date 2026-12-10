@@ -518,10 +518,24 @@ fn frames() -> &'static [Frame] {
             len,
             fields,
         };
-        vec![
-            talon(0x2042c40, 8, vec![motor_voltage()]),
-            talon(0x2042d40, 8, currents(0).into()),
-            talon(0x2042dc0, 8, motion(0).into()),
+        let classic = [
+            0x2042c40, 0x2042d40, 0x2042d80, 0x2042dc0, 0x2042e00, 0x2042e40, 0x2042e80, 0x2042ec0,
+        ];
+        let mut frames: Vec<Frame> = (0..)
+            .zip(classic)
+            .map(|(i, id)| {
+                let fields = talon_status()
+                    .into_iter()
+                    .filter(|f| f.bit / 64 == i)
+                    .map(|f| CanField {
+                        bit: f.bit - 64 * i,
+                        ..f
+                    })
+                    .collect();
+                talon(id, 8, fields)
+            })
+            .collect();
+        frames.extend([
             talon(0x2042b40, 64, talon_status()),
             talon(
                 0x2046bc0,
@@ -595,7 +609,8 @@ fn frames() -> &'static [Frame] {
                     ),
                 ],
             },
-        ]
+        ]);
+        frames
     })
 }
 
